@@ -1,0 +1,2799 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Optigo – Smart Departure Intelligence</title>
+
+    <!--
+╔═══════════════════════════════════════════════════════════════════╗
+║              CONTENT SECURITY POLICY (meta fallback)             ║
+╠═══════════════════════════════════════════════════════════════════╣
+║  A meta-tag CSP is a client-side hint only. In production this   ║
+║  MUST be delivered as an HTTP response header — the browser will ║
+║  honour the header over the meta tag and it cannot be spoofed    ║
+║  by the page itself.                                              ║
+║                                                                   ║
+║  default-src 'self'        – deny everything not explicitly set   ║
+║  script-src  'unsafe-inline' – required for single-file prototype ║
+║    → PRODUCTION FIX: remove 'unsafe-inline', serve JS externally ║
+║      and add a per-request nonce: script-src 'nonce-{random}'    ║
+║  style-src   fonts.googleapis.com + 'unsafe-inline'              ║
+║  font-src    fonts.gstatic.com only                               ║
+║  img-src     'self' data:   – SVG icons are inline data URIs      ║
+║  connect-src 'none'         – zero outbound XHR / fetch calls     ║
+║  frame-src   'none'         – prevents clickjacking via iframes   ║
+║  object-src  'none'         – blocks Flash / plugin injection      ║
+║                                                                   ║
+║  ADDITIONAL HTTP-ONLY HEADERS (document here for ops handover):  ║
+║    X-Frame-Options: DENY                                          ║
+║    X-Content-Type-Options: nosniff                                ║
+║    Referrer-Policy: no-referrer                                   ║
+║    Permissions-Policy: geolocation=(), microphone=(), camera=()  ║
+║    Strict-Transport-Security: max-age=63072000; includeSubDomains ║
+╚═══════════════════════════════════════════════════════════════════╝
+-->
+    <meta http-equiv="Content-Security-Policy" content="
+  default-src 'self';
+  script-src  'self' 'unsafe-inline';
+  style-src   'self' 'unsafe-inline' https://fonts.googleapis.com;
+  font-src    https://fonts.gstatic.com;
+  img-src     'self' data:;
+  connect-src 'none';
+  frame-src   'none';
+  object-src  'none';
+" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto:wght@300;400;500&display=swap"
+        rel="stylesheet" />
+
+    <!-- ================================================================
+     STYLES
+     Sections:
+       1.  Design tokens (CSS custom properties)
+       2.  Reset & base
+       3.  Layout  — topbar, page wrapper
+       4.  Section boxes — visual separation system
+       5.  Input card
+       6.  Button & form utilities
+       7.  Traffic status pill
+       8.  Empty / loading states
+       9.  Strategy cards
+       10. Explanation panel
+       11. Final recommendation card
+       12. Utility — toast, dividers, animations
+       13. Responsive overrides
+     ================================================================ -->
+    <style>
+        /* ── 1. DESIGN TOKENS ── */
+        :root {
+            /* Neutrals */
+            --white: #ffffff;
+            --gray-50: #f8f9fa;
+            --gray-100: #f1f3f4;
+            --gray-200: #e8eaed;
+            --gray-300: #dadce0;
+            --gray-400: #bdc1c6;
+            --gray-500: #9aa0a6;
+            --gray-600: #80868b;
+            --gray-700: #5f6368;
+            --gray-800: #3c4043;
+            --gray-900: #202124;
+
+            /* Brand */
+            --blue: #1a73e8;
+            --blue-hover: #1557b0;
+            --blue-tint: rgba(26, 115, 232, 0.08);
+
+            /* Semantic */
+            --green: #188038;
+            --green-light: #e6f4ea;
+            --green-border: #34a853;
+            --amber: #e37400;
+            --amber-light: #fef7e0;
+            --amber-border: #fbbc04;
+            --red: #c5221f;
+            --red-light: #fce8e6;
+            --red-border: #ea4335;
+
+            /* Error */
+            --error: #d93025;
+            --error-light: #fce8e6;
+            --error-border: #ea4335;
+
+            /* Elevation */
+            --shadow-xs: 0 1px 2px rgba(60, 64, 67, 0.20);
+            --shadow-sm: 0 1px 3px rgba(60, 64, 67, 0.25), 0 1px 2px rgba(60, 64, 67, 0.15);
+            --shadow-md: 0 2px 8px rgba(60, 64, 67, 0.15), 0 1px 3px rgba(60, 64, 67, 0.10);
+
+            /* Shape */
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --radius-pill: 24px;
+
+            /* Layout */
+            --topbar-h: 56px;
+            --max-w: 680px;
+        }
+
+        /* ── 2. RESET & BASE ── */
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            min-height: 100vh;
+            overflow-y: auto;
+            font-family: 'Roboto', sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
+            color: var(--gray-900);
+            background: var(--gray-100);
+        }
+
+        /* ── 3. LAYOUT ── */
+
+        /* Sticky topbar — stays visible without pulling out of document flow */
+        .topbar {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            height: var(--topbar-h);
+            background: var(--white);
+            border-bottom: 1px solid var(--gray-200);
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            gap: 16px;
+            box-shadow: var(--shadow-xs);
+        }
+
+        .topbar-logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .logo-mark {
+            width: 32px;
+            height: 32px;
+            background: var(--blue);
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .logo-mark svg {
+            width: 18px;
+            height: 18px;
+            fill: #fff;
+        }
+
+        .logo-text {
+            display: flex;
+            flex-direction: column;
+            line-height: 1;
+        }
+
+        .logo-name {
+            font-family: 'Google Sans', sans-serif;
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--gray-900);
+            letter-spacing: -0.3px;
+        }
+
+        .logo-sub {
+            font-size: 10px;
+            color: var(--gray-500);
+            letter-spacing: 0.2px;
+            margin-top: 2px;
+        }
+
+        .topbar-divider {
+            width: 1px;
+            height: 24px;
+            background: var(--gray-200);
+        }
+
+        .live-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
+            color: var(--gray-600);
+        }
+
+        .live-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #34a853;
+            animation: pulse 2.2s ease-in-out infinite;
+        }
+
+        /* Single centred column — full-page natural scroll */
+        .page {
+            max-width: var(--max-w);
+            margin: 0 auto;
+            padding: 24px 20px 72px;
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+            /* spacing is owned by each section-box margin-bottom */
+        }
+
+        /* ── 4. SECTION BOXES ── */
+        /*
+  Each logical section lives in its own elevated card.
+  This creates clear visual hierarchy without heavy borders.
+  All sections share the same base; variants adjust padding.
+*/
+        .box {
+            background: var(--white);
+            border: 1px solid rgba(0, 0, 0, 0.06);
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-md);
+            margin-bottom: 16px;
+        }
+
+        .box-body {
+            padding: 20px;
+        }
+
+        .box-slim {
+            padding: 14px 20px;
+        }
+
+        .box-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: 0.07em;
+            text-transform: uppercase;
+            color: var(--gray-400);
+            margin-bottom: 14px;
+        }
+
+        .box-label-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .dot-blue {
+            background: var(--blue);
+        }
+
+        .dot-green {
+            background: var(--green-border);
+        }
+
+        .dot-amber {
+            background: var(--amber-border);
+        }
+
+        /* ── 5. INPUT CARD ── */
+
+        /* Groups origin, destination, and time in a single bordered card */
+        .route-card {
+            border: 1px solid var(--gray-200);
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+            margin-bottom: 12px;
+            transition: border-color 0.2s ease;
+        }
+
+        .route-card.has-error {
+            border-color: var(--error-border);
+        }
+
+        .route-row {
+            display: flex;
+            align-items: center;
+            padding: 4px 12px;
+            position: relative;
+        }
+
+        /* Hairline separators between input rows */
+        .route-row+.route-row::before,
+        .time-row::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 44px;
+            right: 12px;
+            height: 1px;
+            background: var(--gray-200);
+        }
+
+        .route-icon {
+            width: 20px;
+            height: 20px;
+            flex-shrink: 0;
+            margin-right: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--gray-500);
+        }
+
+        .route-icon svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        /*
+  SECURITY: maxlength enforced via HTML attribute AND JS init().
+  Two independent layers — attribute stops UI attempts, JS catches
+  programmatic or DevTools bypass.
+*/
+        .route-input,
+        .time-input {
+            flex: 1;
+            border: none;
+            outline: none;
+            font-family: 'Roboto', sans-serif;
+            font-size: 14px;
+            color: var(--gray-900);
+            background: transparent;
+            padding: 11px 0;
+            min-width: 0;
+        }
+
+        .route-input::placeholder {
+            color: var(--gray-400);
+        }
+
+        .time-input {
+            color-scheme: light;
+        }
+
+        /* Input divider — between From and To fields */
+        .input-divider {
+            width: 100%;
+            height: 1px;
+            background: rgba(0, 0, 0, 0.12);
+            margin: 4px 0;
+            border: none;
+        }
+
+        .time-row {
+            display: flex;
+            align-items: center;
+            padding: 4px 12px;
+            position: relative;
+        }
+
+        /* Live character counter */
+        .char-counter {
+            font-size: 10px;
+            color: var(--gray-400);
+            padding: 2px 12px 4px 44px;
+            text-align: right;
+            transition: color 0.2s;
+        }
+
+        .char-counter.warn {
+            color: var(--amber);
+        }
+
+        .char-counter.limit {
+            color: var(--error);
+            font-weight: 500;
+        }
+
+        /* Inline validation message — always textContent, never innerHTML */
+        .field-error {
+            display: none;
+            align-items: flex-start;
+            gap: 6px;
+            font-size: 11px;
+            color: var(--error);
+            padding: 6px 12px 8px 12px;
+            line-height: 1.4;
+            background: var(--error-light);
+            border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+            margin-top: -1px;
+        }
+
+        .field-error.visible {
+            display: flex;
+        }
+
+        .field-error-icon {
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+
+        /* ── 6. BUTTON & FORM UTILITIES ── */
+
+        .btn-primary {
+            width: 100%;
+            background: var(--blue);
+            border: none;
+            border-radius: var(--radius-pill);
+            padding: 11px 24px;
+            font-family: 'Google Sans', sans-serif;
+            font-size: 14px;
+            font-weight: 500;
+            color: #fff;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: var(--shadow-sm);
+            transition: background 0.15s, box-shadow 0.15s, transform 0.1s;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: var(--blue-hover);
+            box-shadow: var(--shadow-md);
+        }
+
+        .btn-primary:active:not(:disabled) {
+            transform: scale(0.99);
+        }
+
+        .btn-primary:disabled {
+            background: var(--gray-300);
+            color: var(--gray-500);
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .btn-primary svg {
+            width: 16px;
+            height: 16px;
+            flex-shrink: 0;
+        }
+
+        /* Rate-limit notice */
+        .rate-notice {
+            display: none;
+            font-size: 11px;
+            color: var(--amber);
+            text-align: center;
+            padding: 8px 12px;
+            background: var(--amber-light);
+            border: 1px solid rgba(227, 116, 0, 0.2);
+            border-radius: var(--radius-sm);
+            margin-top: 10px;
+        }
+
+        .rate-notice.visible {
+            display: block;
+        }
+
+        /* Horizontal section divider */
+        .hr-divider {
+            width: 100%;
+            height: 1px;
+            background: rgba(0, 0, 0, 0.08);
+            margin: 16px 0;
+            border: none;
+        }
+
+        /* ── 7. TRAFFIC STATUS ── */
+
+        .traffic-box {
+            display: none;
+        }
+
+        .traffic-box.visible {
+            display: block;
+        }
+
+        .traffic-pill {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 12px;
+        }
+
+        .traffic-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .traffic-dot.low {
+            background: var(--green-border);
+        }
+
+        .traffic-dot.moderate {
+            background: var(--amber-border);
+        }
+
+        .traffic-dot.high {
+            background: var(--red-border);
+        }
+
+        .traffic-label {
+            font-weight: 500;
+            color: var(--gray-800);
+        }
+
+        .traffic-detail {
+            color: var(--gray-500);
+            font-size: 11px;
+            margin-left: auto;
+        }
+
+        /* ── 8. EMPTY / LOADING STATES ── */
+
+        .state-empty {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 48px 24px;
+            color: var(--gray-500);
+        }
+
+        .state-empty svg {
+            width: 56px;
+            height: 56px;
+            color: var(--gray-300);
+            margin-bottom: 16px;
+        }
+
+        .state-empty h3 {
+            font-family: 'Google Sans', sans-serif;
+            font-size: 17px;
+            font-weight: 500;
+            color: var(--gray-700);
+            margin-bottom: 8px;
+        }
+
+        .state-empty p {
+            font-size: 13px;
+            line-height: 1.6;
+            max-width: 240px;
+        }
+
+        .state-loading {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 48px 24px;
+            text-align: center;
+            gap: 14px;
+        }
+
+        .state-loading.visible {
+            display: flex;
+        }
+
+        .loading-dots {
+            display: flex;
+            gap: 6px;
+        }
+
+        .loading-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--blue);
+            animation: bounce 1.2s ease-in-out infinite;
+        }
+
+        .loading-dot:nth-child(2) {
+            animation-delay: 0.15s;
+        }
+
+        .loading-dot:nth-child(3) {
+            animation-delay: 0.30s;
+        }
+
+        .loading-label {
+            font-size: 14px;
+            color: var(--gray-600);
+        }
+
+        .loading-sub {
+            font-size: 12px;
+            color: var(--gray-400);
+        }
+
+        /* ── 9. STRATEGY CARDS ── */
+
+        .results-section {
+            display: none;
+        }
+
+        .results-section.visible {
+            display: block;
+        }
+
+        .results-heading {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            margin-bottom: 14px;
+        }
+
+        .results-title {
+            font-family: 'Google Sans', sans-serif;
+            font-size: 15px;
+            font-weight: 500;
+            color: var(--gray-900);
+        }
+
+        .results-meta {
+            font-size: 11px;
+            color: var(--gray-500);
+        }
+
+        .cards {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .card {
+            background: var(--white);
+            border: 1px solid var(--gray-200);
+            border-radius: var(--radius-md);
+            padding: 16px 18px;
+            cursor: pointer;
+            /* Cards animate in on render */
+            opacity: 0;
+            transform: translateY(8px);
+            transition: opacity 0.35s ease, transform 0.35s ease, box-shadow 0.15s, border-color 0.15s;
+        }
+
+        .card.visible {
+            opacity: 1;
+            transform: none;
+        }
+
+        .card:hover {
+            box-shadow: var(--shadow-md);
+            transform: translateY(-1px);
+        }
+
+        /* Left accent border per card type */
+        .card::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 12px;
+            bottom: 12px;
+            width: 3px;
+            border-radius: 2px;
+        }
+
+        .card {
+            position: relative;
+        }
+
+        .card-green {
+            border-color: rgba(52, 168, 83, 0.3);
+        }
+
+        .card-green::before {
+            background: var(--green-border);
+        }
+
+        .card-green:hover {
+            border-color: var(--green-border);
+        }
+
+        .card-amber {}
+
+        .card-amber::before {
+            background: var(--amber-border);
+        }
+
+        .card-amber:hover {
+            border-color: var(--amber-border);
+        }
+
+        .card-red {}
+
+        .card-red::before {
+            background: var(--red-border);
+        }
+
+        .card-red:hover {
+            border-color: var(--red-border);
+        }
+
+        /* Card top row: badge + label + departure time */
+        .card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+        }
+
+        .card-meta {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-label {
+            font-family: 'Google Sans', sans-serif;
+            font-size: 15px;
+            font-weight: 500;
+            color: var(--gray-900);
+        }
+
+        .badge {
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+            padding: 2px 8px;
+            border-radius: 100px;
+            border: 1px solid;
+        }
+
+        .badge-green {
+            color: var(--green);
+            background: var(--green-light);
+            border-color: rgba(52, 168, 83, 0.3);
+        }
+
+        .badge-amber {
+            color: var(--amber);
+            background: var(--amber-light);
+            border-color: rgba(251, 188, 4, 0.4);
+        }
+
+        .badge-red {
+            color: var(--red);
+            background: var(--red-light);
+            border-color: rgba(234, 67, 53, 0.3);
+        }
+
+        .card-depart {
+            text-align: right;
+        }
+
+        .card-depart-lbl {
+            font-size: 10px;
+            color: var(--gray-500);
+            margin-bottom: 2px;
+        }
+
+        .card-depart-t {
+            font-family: 'Google Sans', sans-serif;
+            font-size: 17px;
+            font-weight: 500;
+            color: var(--gray-900);
+        }
+
+        /* Three-stat grid */
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            border: 1px solid var(--gray-200);
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+
+        .stat-cell {
+            padding: 9px 12px;
+            background: var(--gray-50);
+            border-right: 1px solid var(--gray-200);
+        }
+
+        .stat-cell:last-child {
+            border-right: none;
+        }
+
+        .stat-lbl {
+            font-size: 10px;
+            color: var(--gray-500);
+            margin-bottom: 3px;
+        }
+
+        .stat-val {
+            font-size: 15px;
+            font-weight: 500;
+            color: var(--gray-900);
+            line-height: 1;
+        }
+
+        .stat-unit {
+            font-size: 10px;
+            font-weight: 400;
+            color: var(--gray-600);
+            margin-left: 1px;
+        }
+
+        .val-green {
+            color: var(--green);
+        }
+
+        .val-amber {
+            color: var(--amber);
+        }
+
+        .val-red {
+            color: var(--red);
+        }
+
+        /* Regret bar */
+        .regret-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .regret-lbl {
+            font-size: 10px;
+            color: var(--gray-500);
+            flex-shrink: 0;
+            width: 64px;
+        }
+
+        .regret-track {
+            flex: 1;
+            height: 3px;
+            background: var(--gray-200);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .regret-fill {
+            height: 100%;
+            border-radius: 2px;
+            width: 0;
+            transition: width 0.9s cubic-bezier(0.23, 1, 0.32, 1);
+        }
+
+        .fill-green {
+            background: var(--green-border);
+        }
+
+        .fill-amber {
+            background: var(--amber-border);
+        }
+
+        .fill-red {
+            background: var(--red-border);
+        }
+
+        .regret-pct {
+            font-size: 11px;
+            font-weight: 500;
+            flex-shrink: 0;
+            width: 32px;
+            text-align: right;
+        }
+
+        .pct-green {
+            color: var(--green);
+        }
+
+        .pct-amber {
+            color: var(--amber);
+        }
+
+        .pct-red {
+            color: var(--red);
+        }
+
+        /* Reasoning footer */
+        .card-reason {
+            display: flex;
+            align-items: flex-start;
+            gap: 7px;
+            font-size: 12px;
+            color: var(--gray-600);
+            line-height: 1.55;
+            padding-top: 10px;
+            border-top: 1px solid var(--gray-200);
+        }
+
+        .reason-ico {
+            width: 13px;
+            height: 13px;
+            flex-shrink: 0;
+            margin-top: 1px;
+            color: var(--gray-400);
+        }
+
+        .results-footnote {
+            font-size: 11px;
+            color: var(--gray-400);
+            text-align: center;
+            margin-top: 12px;
+        }
+
+        /* ── 10. EXPLANATION PANEL ── */
+
+        .explain-panel {
+            display: none;
+            border: 1px solid var(--gray-200);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            opacity: 0;
+            transform: translateY(6px);
+            transition: opacity 0.4s ease, transform 0.4s ease;
+        }
+
+        .explain-panel.visible {
+            display: block;
+        }
+
+        .explain-panel.in {
+            opacity: 1;
+            transform: none;
+        }
+
+        .explain-hd {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            padding: 10px 16px;
+            background: var(--gray-50);
+            border-bottom: 1px solid var(--gray-200);
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--gray-700);
+        }
+
+        .explain-bd {
+            padding: 16px;
+        }
+
+        .explain-intro {
+            font-size: 12px;
+            color: var(--gray-600);
+            line-height: 1.6;
+            margin-bottom: 14px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--gray-200);
+        }
+
+        .explain-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .explain-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+        }
+
+        .e-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            margin-top: 4px;
+        }
+
+        .e-dot-blue {
+            background: var(--blue);
+        }
+
+        .e-dot-amber {
+            background: var(--amber-border);
+        }
+
+        .e-dot-red {
+            background: var(--red-border);
+        }
+
+        .e-dot-green {
+            background: var(--green-border);
+        }
+
+        .e-label {
+            display: block;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--gray-800);
+            margin-bottom: 1px;
+        }
+
+        .e-detail {
+            display: block;
+            font-size: 11px;
+            color: var(--gray-500);
+            line-height: 1.5;
+        }
+
+        /* ── 11. FINAL RECOMMENDATION CARD ── */
+
+        .rec-section {
+            display: none;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1), transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .rec-section.visible {
+            display: block;
+        }
+
+        .rec-section.in {
+            opacity: 1;
+            transform: none;
+        }
+
+        .rec-card {
+            background: var(--white);
+            border: 2px solid var(--blue);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            box-shadow: 0 2px 12px rgba(26, 115, 232, 0.14);
+            cursor: pointer;
+            transition: box-shadow 0.2s ease, transform 0.2s ease;
+        }
+
+        .rec-card:hover {
+            box-shadow: 0 4px 20px rgba(26, 115, 232, 0.22);
+            transform: translateY(-2px);
+        }
+
+        .rec-hd {
+            background: var(--blue);
+            padding: 14px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .rec-hd-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .rec-hd-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: var(--radius-sm);
+            background: rgba(255, 255, 255, 0.18);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .rec-hd-icon svg {
+            width: 16px;
+            height: 16px;
+            fill: #fff;
+        }
+
+        .rec-hd-text {
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+        }
+
+        .rec-eyebrow {
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: rgba(255, 255, 255, 0.75);
+        }
+
+        .rec-title {
+            font-family: 'Google Sans', sans-serif;
+            font-size: 17px;
+            font-weight: 700;
+            color: #fff;
+            letter-spacing: -0.2px;
+        }
+
+        .rec-badge {
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--blue);
+            background: #fff;
+            padding: 4px 12px;
+            border-radius: 100px;
+        }
+
+        .rec-body {
+            padding: 18px 20px;
+        }
+
+        .rec-depart-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 14px;
+            background: var(--blue-tint);
+            border: 1px solid rgba(26, 115, 232, 0.15);
+            border-radius: var(--radius-sm);
+            margin-bottom: 14px;
+        }
+
+        .rec-depart-lbl {
+            font-size: 12px;
+            color: var(--gray-600);
+        }
+
+        .rec-depart-t {
+            font-family: 'Google Sans', sans-serif;
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--blue);
+        }
+
+        .rec-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .rec-stat {
+            background: var(--gray-50);
+            border: 1px solid var(--gray-200);
+            border-radius: var(--radius-sm);
+            padding: 10px 14px;
+        }
+
+        .rec-stat-lbl {
+            font-size: 10px;
+            color: var(--gray-500);
+            margin-bottom: 4px;
+        }
+
+        .rec-stat-val {
+            font-family: 'Google Sans', sans-serif;
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--blue);
+            line-height: 1;
+        }
+
+        .rec-stat-unit {
+            font-size: 11px;
+            font-weight: 400;
+            color: var(--gray-600);
+            margin-left: 2px;
+        }
+
+        .rec-reason {
+            display: flex;
+            align-items: flex-start;
+            gap: 9px;
+            padding: 12px 14px;
+            background: var(--gray-50);
+            border: 1px solid var(--gray-200);
+            border-radius: var(--radius-sm);
+            font-size: 13px;
+            color: var(--gray-700);
+            line-height: 1.55;
+        }
+
+        .rec-reason-ico {
+            width: 16px;
+            height: 16px;
+            flex-shrink: 0;
+            margin-top: 1px;
+            color: var(--blue);
+        }
+
+        /* ── 12. UTILITY ── */
+
+        /* Toast notification */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(6px);
+            background: var(--gray-900);
+            color: #fff;
+            font-size: 13px;
+            padding: 10px 20px;
+            border-radius: var(--radius-sm);
+            z-index: 999;
+            opacity: 0;
+            pointer-events: none;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+            white-space: nowrap;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* Security / prototype notice */
+        .security-box {
+            border-top: 3px solid var(--gray-200);
+        }
+
+        .security-badge {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            background: var(--gray-50);
+            border: 1px solid var(--gray-200);
+            border-radius: var(--radius-sm);
+            padding: 10px 12px;
+            margin-bottom: 10px;
+        }
+
+        .security-ico {
+            flex-shrink: 0;
+            margin-top: 1px;
+            color: var(--gray-500);
+        }
+
+        .security-title {
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--gray-700);
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        .security-body {
+            font-size: 10.5px;
+            color: var(--gray-600);
+            line-height: 1.55;
+        }
+
+        .security-foot {
+            font-size: 10px;
+            color: var(--gray-400);
+            line-height: 1.5;
+        }
+
+        /* ── 13. ANIMATIONS ── */
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1)
+            }
+
+            50% {
+                opacity: .4;
+                transform: scale(.8)
+            }
+        }
+
+        @keyframes bounce {
+
+            0%,
+            80%,
+            100% {
+                transform: scale(.6);
+                opacity: .4
+            }
+
+            40% {
+                transform: scale(1);
+                opacity: 1
+            }
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(12px)
+            }
+
+            to {
+                opacity: 1;
+                transform: none
+            }
+        }
+
+        /* ── 14. RESPONSIVE ── */
+        @media (max-width: 520px) {
+            .page {
+                padding: 16px 12px 56px;
+            }
+
+            .box-body {
+                padding: 16px;
+            }
+
+            .box-slim {
+                padding: 12px 16px;
+            }
+
+            .topbar {
+                padding: 0 14px;
+            }
+
+            .logo-name {
+                font-size: 16px;
+            }
+
+            .card {
+                padding: 14px;
+            }
+
+            .stat-grid {
+                gap: 0;
+            }
+
+            .stat-cell {
+                padding: 8px 10px;
+            }
+
+            .rec-stats {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 8px;
+            }
+
+            .rec-stat-val {
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!--
+================================================================================
+  MARKUP
+  Vertical document flow:
+    1. Sticky topbar
+    2. .page wrapper
+       ├── Box: Journey inputs
+       ├── Box: Traffic insight  (hidden until generated)
+       ├── Box: Strategy options (hidden until generated)
+       ├── Box: Methodology      (hidden until generated)
+       ├── Box: Final recommendation (hidden until generated)
+       └── Box: Security notice
+================================================================================
+-->
+
+    <!-- ── TOPBAR ── -->
+    <header class="topbar" role="banner">
+        <div class="topbar-logo">
+            <div class="logo-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+                </svg>
+            </div>
+            <div class="logo-text">
+                <span class="logo-name">Optigo</span>
+                <span class="logo-sub">Smart Departure Intelligence</span>
+            </div>
+        </div>
+        <div class="topbar-divider" aria-hidden="true"></div>
+        <div class="live-badge">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span>Temporal traffic model active</span>
+        </div>
+    </header>
+
+    <main class="page" role="main">
+
+        <!-- ════════════════════════════════════════════
+       BOX 1 — Journey inputs
+       ════════════════════════════════════════════ -->
+        <div class="box">
+            <div class="box-body">
+                <div class="box-label">
+                    <span class="box-label-dot dot-blue"></span>
+                    Journey details
+                </div>
+
+                <!--
+        SECURITY: All three inputs have:
+          - maxlength enforced at HTML attribute level
+          - maxlength re-applied in JS init() (DevTools bypass protection)
+          - paste event handler that sanitizes clipboard content
+          - autocomplete/autocorrect/spellcheck disabled to prevent leakage
+          - aria-describedby linking to live validation region
+      -->
+                <div class="route-card" id="route-card">
+
+                    <!-- Origin field -->
+                    <div class="route-row">
+                        <div class="route-icon" aria-hidden="true">
+                            <svg viewBox="0 0 20 20" fill="none">
+                                <circle cx="10" cy="8" r="3.5" stroke="currentColor" stroke-width="1.5" />
+                                <path d="M10 2C6.69 2 4 4.69 4 8c0 5.25 6 10 6 10s6-4.75 6-10c0-3.31-2.69-6-6-6z"
+                                    stroke="currentColor" stroke-width="1.4" fill="none" />
+                            </svg>
+                        </div>
+                        <input id="input-origin" class="route-input" type="text" placeholder="Starting point"
+                            value="Indiranagar" autocomplete="off" autocorrect="off" spellcheck="false"
+                            aria-label="Origin" aria-describedby="origin-counter validation-error" />
+                    </div>
+                    <div class="char-counter" id="origin-counter" aria-live="polite"></div>
+
+                    <!-- Input divider between From and To -->
+                    <div class="input-divider" aria-hidden="true"></div>
+
+                    <!-- Destination field -->
+                    <div class="route-row">
+                        <div class="route-icon" style="color:var(--blue);" aria-hidden="true">
+                            <svg viewBox="0 0 20 20" fill="currentColor">
+                                <path
+                                    d="M10 2C6.69 2 4 4.69 4 8c0 5.25 6 10 6 10s6-4.75 6-10c0-3.31-2.69-6-6-6zm0 8.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z" />
+                            </svg>
+                        </div>
+                        <input id="input-destination" class="route-input" type="text" placeholder="Choose destination"
+                            value="Whitefield" autocomplete="off" autocorrect="off" spellcheck="false"
+                            aria-label="Destination" aria-describedby="destination-counter validation-error" />
+                    </div>
+                    <div class="char-counter" id="destination-counter" aria-live="polite"></div>
+
+                    <!-- Time field -->
+                    <div class="time-row">
+                        <div class="route-icon" aria-hidden="true">
+                            <svg viewBox="0 0 20 20" fill="none">
+                                <circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.4" />
+                                <path d="M10 6.5v4l2.5 2.5" stroke="currentColor" stroke-width="1.4"
+                                    stroke-linecap="round" />
+                            </svg>
+                        </div>
+                        <input id="input-time" class="time-input" type="time" value="18:00" aria-label="Departure time"
+                            aria-describedby="validation-error" />
+                    </div>
+
+                </div><!-- /route-card -->
+
+                <!-- Validation message — textContent only, never innerHTML -->
+                <div id="validation-error" class="field-error" role="alert" aria-live="assertive">
+                    <svg class="field-error-icon" width="12" height="12" viewBox="0 0 16 16" fill="none"
+                        aria-hidden="true">
+                        <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4" />
+                        <path d="M8 5v3M8 10.5v.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                    </svg>
+                    <span id="validation-error-text"></span>
+                </div>
+
+                <hr class="hr-divider" aria-hidden="true" />
+
+                <button id="btn-generate" class="btn-primary" onclick="handleGenerateClick()">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M21 21l-4.35-4.35M17 11A6 6 0 105 11a6 6 0 0012 0z" stroke="white" stroke-width="2"
+                            stroke-linecap="round" />
+                    </svg>
+                    <span id="btn-label">Generate Strategy</span>
+                </button>
+
+                <div id="rate-notice" class="rate-notice" role="alert" aria-live="polite">
+                    Please wait a moment before generating again.
+                </div>
+
+            </div><!-- /box-body -->
+        </div><!-- /box 1 -->
+
+        <!-- ════════════════════════════════════════════
+       BOX 2 — Traffic insight
+       Hidden on load; revealed after generation.
+       ════════════════════════════════════════════ -->
+        <div id="traffic-box" class="box traffic-box">
+            <div class="box-slim">
+                <div class="box-label" style="margin-bottom:10px;">
+                    <span class="box-label-dot dot-amber"></span>
+                    Live traffic insight
+                </div>
+                <div class="traffic-pill" aria-live="polite">
+                    <div class="traffic-dot" id="traffic-dot"></div>
+                    <span class="traffic-label" id="traffic-label">—</span>
+                    <span class="traffic-detail" id="traffic-detail">—</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ════════════════════════════════════════════
+       BOX 3 — Strategy options
+       Contains: empty state, loading state, cards
+       ════════════════════════════════════════════ -->
+        <div class="box">
+            <div class="box-body">
+
+                <!-- Empty state -->
+                <div id="view-empty" class="state-empty" aria-live="polite">
+                    <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                        <circle cx="32" cy="32" r="30" stroke="currentColor" stroke-width="1.5" />
+                        <path d="M32 18v14.5l8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                        <path d="M18 48l4-4M46 48l-4-4" stroke="currentColor" stroke-width="1.5"
+                            stroke-linecap="round" />
+                    </svg>
+                    <h3>Plan your commute</h3>
+                    <p>Enter your route and departure time above, then tap Generate Strategy.</p>
+                </div>
+
+                <!-- Loading state -->
+                <div id="view-loading" class="state-loading" aria-live="polite" aria-label="Calculating strategies">
+                    <div class="loading-dots" aria-hidden="true">
+                        <div class="loading-dot"></div>
+                        <div class="loading-dot"></div>
+                        <div class="loading-dot"></div>
+                    </div>
+                    <p class="loading-label">Finding optimal departure window…</p>
+                    <p class="loading-sub">Applying temporal traffic model</p>
+                </div>
+
+                <!-- Results -->
+                <div id="view-results" class="results-section" aria-live="polite">
+                    <div class="box-label">
+                        <span class="box-label-dot dot-green"></span>
+                        Strategy options
+                    </div>
+                    <div class="results-heading">
+                        <span class="results-title" id="results-title">—</span>
+                        <span class="results-meta" id="results-meta">—</span>
+                    </div>
+
+                    <div class="cards" id="cards-list">
+
+                        <!-- Card: Fastest -->
+                        <div id="card-fastest" class="card card-green" onclick="handleCardClick(this)" tabindex="0"
+                            role="button">
+                            <div class="card-top">
+                                <div class="card-meta">
+                                    <span class="badge badge-green">Best option</span>
+                                    <span class="card-label">Fastest</span>
+                                </div>
+                                <div class="card-depart">
+                                    <div class="card-depart-lbl">Leave at</div>
+                                    <div class="card-depart-t" id="fastest-depart">—</div>
+                                </div>
+                            </div>
+                            <div class="stat-grid">
+                                <div class="stat-cell">
+                                    <div class="stat-lbl">Travel time</div>
+                                    <div class="stat-val" id="fastest-travel">—</div>
+                                </div>
+                                <div class="stat-cell">
+                                    <div class="stat-lbl">Time saved</div>
+                                    <div class="stat-val val-green" id="fastest-delta">—</div>
+                                </div>
+                                <div class="stat-cell">
+                                    <div class="stat-lbl">Regret risk</div>
+                                    <div class="stat-val val-green" id="fastest-regret">—</div>
+                                </div>
+                            </div>
+                            <div class="regret-row">
+                                <span class="regret-lbl">Regret risk</span>
+                                <div class="regret-track">
+                                    <div class="regret-fill fill-green" id="fastest-bar"></div>
+                                </div>
+                                <span class="regret-pct pct-green" id="fastest-pct">—</span>
+                            </div>
+                            <div class="card-reason">
+                                <svg class="reason-ico" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                    <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.2" />
+                                    <path d="M5 8.5l2 2 4-4" stroke="currentColor" stroke-width="1.2"
+                                        stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                                <span id="fastest-reason">—</span>
+                            </div>
+                        </div>
+
+                        <!-- Card: Most reliable -->
+                        <div id="card-reliable" class="card card-amber" onclick="handleCardClick(this)" tabindex="0"
+                            role="button">
+                            <div class="card-top">
+                                <div class="card-meta">
+                                    <span class="badge badge-amber">Predictable</span>
+                                    <span class="card-label">Most reliable</span>
+                                </div>
+                                <div class="card-depart">
+                                    <div class="card-depart-lbl">Leave at</div>
+                                    <div class="card-depart-t" id="reliable-depart">—</div>
+                                </div>
+                            </div>
+                            <div class="stat-grid">
+                                <div class="stat-cell">
+                                    <div class="stat-lbl">Travel time</div>
+                                    <div class="stat-val" id="reliable-travel">—</div>
+                                </div>
+                                <div class="stat-cell">
+                                    <div class="stat-lbl">Time saved</div>
+                                    <div class="stat-val val-amber" id="reliable-delta">—</div>
+                                </div>
+                                <div class="stat-cell">
+                                    <div class="stat-lbl">Regret risk</div>
+                                    <div class="stat-val val-amber" id="reliable-regret">—</div>
+                                </div>
+                            </div>
+                            <div class="regret-row">
+                                <span class="regret-lbl">Regret risk</span>
+                                <div class="regret-track">
+                                    <div class="regret-fill fill-amber" id="reliable-bar"></div>
+                                </div>
+                                <span class="regret-pct pct-amber" id="reliable-pct">—</span>
+                            </div>
+                            <div class="card-reason">
+                                <svg class="reason-ico" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                    <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.2" />
+                                    <path d="M8 5v3.5l2 1.5" stroke="currentColor" stroke-width="1.2"
+                                        stroke-linecap="round" />
+                                </svg>
+                                <span id="reliable-reason">—</span>
+                            </div>
+                        </div>
+
+                        <!-- Card: Avoid -->
+                        <div id="card-avoid" class="card card-red" onclick="handleCardClick(this)" tabindex="0"
+                            role="button">
+                            <div class="card-top">
+                                <div class="card-meta">
+                                    <span class="badge badge-red">Avoid</span>
+                                    <span class="card-label">High risk</span>
+                                </div>
+                                <div class="card-depart">
+                                    <div class="card-depart-lbl">Leave at</div>
+                                    <div class="card-depart-t" id="avoid-depart">—</div>
+                                </div>
+                            </div>
+                            <div class="stat-grid">
+                                <div class="stat-cell">
+                                    <div class="stat-lbl">Travel time</div>
+                                    <div class="stat-val" id="avoid-travel">—</div>
+                                </div>
+                                <div class="stat-cell">
+                                    <div class="stat-lbl">Time lost</div>
+                                    <div class="stat-val val-red" id="avoid-delta">—</div>
+                                </div>
+                                <div class="stat-cell">
+                                    <div class="stat-lbl">Regret risk</div>
+                                    <div class="stat-val val-red" id="avoid-regret">—</div>
+                                </div>
+                            </div>
+                            <div class="regret-row">
+                                <span class="regret-lbl">Regret risk</span>
+                                <div class="regret-track">
+                                    <div class="regret-fill fill-red" id="avoid-bar"></div>
+                                </div>
+                                <span class="regret-pct pct-red" id="avoid-pct">—</span>
+                            </div>
+                            <div class="card-reason">
+                                <svg class="reason-ico" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                    <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.2" />
+                                    <path d="M8 5v3M8 10.5v.5" stroke="currentColor" stroke-width="1.3"
+                                        stroke-linecap="round" />
+                                </svg>
+                                <span id="avoid-reason">—</span>
+                            </div>
+                        </div>
+
+                    </div><!-- /cards -->
+
+                    <p class="results-footnote">
+                        Click any option to save it · Results use the Optigo temporal traffic model
+                    </p>
+
+                </div><!-- /view-results -->
+
+            </div><!-- /box-body -->
+        </div><!-- /box 3 -->
+
+        <!-- ════════════════════════════════════════════
+       BOX 4 — Methodology
+       Explains how the strategy was derived.
+       Hidden until results are generated.
+       ════════════════════════════════════════════ -->
+        <div id="explain-panel" class="box explain-panel">
+            <div class="explain-hd">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.3" />
+                    <path d="M8 7v4M8 5v.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                </svg>
+                How this strategy was generated
+            </div>
+            <div class="explain-bd">
+                <p class="explain-intro" id="explain-intro">—</p>
+                <ul class="explain-list" aria-label="Strategy factors">
+                    <li class="explain-item">
+                        <span class="e-dot e-dot-blue"></span>
+                        <div>
+                            <span class="e-label">Time-of-day traffic pattern</span>
+                            <span class="e-detail" id="explain-tod">—</span>
+                        </div>
+                    </li>
+                    <li class="explain-item">
+                        <span class="e-dot e-dot-amber"></span>
+                        <div>
+                            <span class="e-label">Simulated congestion wave</span>
+                            <span class="e-detail" id="explain-spike">—</span>
+                        </div>
+                    </li>
+                    <li class="explain-item">
+                        <span class="e-dot e-dot-red"></span>
+                        <div>
+                            <span class="e-label">Probabilistic delay modelling</span>
+                            <span class="e-detail" id="explain-delay">—</span>
+                        </div>
+                    </li>
+                    <li class="explain-item">
+                        <span class="e-dot e-dot-green"></span>
+                        <div>
+                            <span class="e-label">Monotonicity guarantee</span>
+                            <span class="e-detail">Fastest &lt; Reliable &lt; Worst-case travel time — enforced by
+                                construction in the strategy engine.</span>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- ════════════════════════════════════════════
+       BOX 5 — Final recommendation
+       The AI's conclusive verdict.
+       Hidden until results are generated.
+       ════════════════════════════════════════════ -->
+        <div id="rec-section" class="rec-section">
+            <div class="rec-card" id="rec-card" onclick="handleRecCardClick()" tabindex="0" role="button"
+                aria-label="Optigo final recommendation">
+
+                <div class="rec-hd">
+                    <div class="rec-hd-left">
+                        <div class="rec-hd-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24">
+                                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+                            </svg>
+                        </div>
+                        <div class="rec-hd-text">
+                            <span class="rec-eyebrow">AI recommendation</span>
+                            <span class="rec-title">Optigo Recommends</span>
+                        </div>
+                    </div>
+                    <span class="rec-badge" id="rec-badge">—</span>
+                </div>
+
+                <div class="rec-body">
+                    <div class="rec-depart-row">
+                        <span class="rec-depart-lbl">Best departure time</span>
+                        <span class="rec-depart-t" id="rec-depart">—</span>
+                    </div>
+                    <div class="rec-stats">
+                        <div class="rec-stat">
+                            <div class="rec-stat-lbl">Travel time</div>
+                            <div class="rec-stat-val" id="rec-travel">—</div>
+                        </div>
+                        <div class="rec-stat">
+                            <div class="rec-stat-lbl">Time saved</div>
+                            <div class="rec-stat-val" id="rec-saved">—</div>
+                        </div>
+                        <div class="rec-stat">
+                            <div class="rec-stat-lbl">Regret risk</div>
+                            <div class="rec-stat-val" id="rec-regret">—</div>
+                        </div>
+                    </div>
+                    <div class="rec-reason">
+                        <svg class="rec-reason-ico" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                            <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.3" />
+                            <path d="M8 5v3.5l2 1.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+                        </svg>
+                        <span id="rec-reasoning">—</span>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- ════════════════════════════════════════════
+       BOX 6 — Security / real-world notice
+       Always visible at the bottom.
+       ════════════════════════════════════════════ -->
+        <div class="box security-box">
+            <div class="box-body">
+                <div class="security-badge">
+                    <svg class="security-ico" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M8 1.5L2 4v4c0 3.31 2.58 6.4 6 7 3.42-.6 6-3.69 6-7V4L8 1.5z" stroke="currentColor"
+                            stroke-width="1.3" stroke-linejoin="round" />
+                        <path d="M5.5 8l2 2 3-3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"
+                            stroke-linejoin="round" />
+                    </svg>
+                    <div>
+                        <span class="security-title">Client-side prototype — security posture</span>
+                        <span class="security-body">
+                            All inputs are sanitized with an allow-list regex and length-capped at 50 chars.
+                            User data is written exclusively via <code>textContent</code> — never
+                            <code>innerHTML</code>.
+                            In production: server-side validation, authenticated rate-limited APIs (Google Maps /
+                            TomTom),
+                            CSP delivered via HTTP header with per-request nonces, and full GDPR / DPDP data
+                            minimisation.
+                        </span>
+                    </div>
+                </div>
+                <p class="security-foot">
+                    This system uses temporal traffic modelling and congestion wave prediction.
+                    Outputs are deterministic for a given departure time — the same input always produces the same
+                    strategy.
+                    In production, this engine would integrate with live traffic APIs for real-time data ingestion.
+                </p>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Toast notification (card save confirmation) -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <!--
+================================================================================
+  JAVASCRIPT
+  ──────────────────────────────────────────────────────────────────────────────
+  Architecture (single responsibility per layer):
+
+    CONSTANTS      – immutable config; single source of truth
+    SECURITY       – sanitizeInput(), isValidLocation(), isValidTime()
+    VALIDATION     – validateInputs()          → { valid, origin, dest, time }
+    RATE LIMITING  – isRateLimitClear()        → bool (UX layer, not enforcement)
+    CHAR COUNTER   – updateCharCounter()       → void
+    UTILITIES      – addMinutes(), fmt12(), setEl(), setHtml()
+    TRAFFIC ENGINE – getTrafficData(time24)    → trafficObject
+    STRATEGY ENGINE– calculateStrategies()     → { fastest, reliable, avoid, meta }
+    RECOMMENDATION – selectRecommendation()    → recObject
+    UI RENDERING   – renderUI()                orchestrates all DOM updates
+                   – populateCard()            writes one strategy card
+                   – renderExplainPanel()      writes methodology panel
+                   – renderRecommendation()    writes final rec card
+    VIEW STATE     – setView()                 switches empty/loading/results
+    EVENT HANDLERS – handleGenerateClick()     main entry point
+                   – handleCardClick()         card tap feedback
+                   – handleRecCardClick()      rec card tap feedback
+    INIT           – init()                    IIFE; sets up event listeners
+================================================================================
+-->
+    <script>
+        'use strict';
+
+        /* ════════════════════════════════════════════════════════════════
+           CONSTANTS — immutable, frozen, single source of truth
+           ════════════════════════════════════════════════════════════════ */
+
+        const CONFIG = Object.freeze({
+            MAX_LOCATION_LENGTH: 50,
+            CHAR_WARN_THRESHOLD: 0.80,    // show warning at 80% of max length
+            RATE_LIMIT_MS: 3000,    // ms between generate calls (UX only)
+            SIMULATE_LATENCY_MS: 1200,    // simulate async processing delay
+
+            /*
+              ALLOW-LIST REGEX for location names.
+              Permits: Unicode letters/digits, spaces, hyphens, commas,
+                       periods, apostrophes, parentheses.
+              Blocks:  HTML/script characters: < > " ` ; & = / \ { }
+              Using allow-list (not deny-list) — deny-lists are trivially bypassed
+              with Unicode lookalikes; allow-lists fail safely by default.
+            */
+            LOCATION_PATTERN: /^[\p{L}\p{N}\s\-,.'()]+$/u,
+
+            /* HH:MM strict pattern — time input enforces this, but we re-validate */
+            TIME_PATTERN: /^\d{2}:\d{2}$/,
+        });
+
+        /*
+          TIME-OF-DAY TRAFFIC PERIODS
+          Each period maps a set of hours to realistic Bengaluru corridor characteristics.
+          Fields:
+            hours         – clock hours (0–23) this period covers
+            level         – traffic severity label
+            congestion    – 0–1 float; drives travel-time and regret calculations
+            spikeProb     – probability a congestion wave is active (0–1)
+            label         – human-readable period name
+            description   – used in the explanation panel
+        */
+        const TRAFFIC_PERIODS = Object.freeze([
+            {
+                id: 'overnight',
+                hours: [22, 23, 0, 1, 2, 3, 4, 5],
+                level: 'low',
+                congestion: 0.05,
+                spikeProb: 0.05,
+                label: 'Overnight / early morning',
+                description: 'Road network is near-empty. Baseline travel time applies with minimal variance.',
+            },
+            {
+                id: 'morning_shoulder',
+                hours: [6, 11],
+                level: 'moderate',
+                congestion: 0.42,
+                spikeProb: 0.38,
+                label: 'Morning shoulder',
+                description: 'Traffic is building (6 AM) or dissipating (11 AM). Moderate conditions with some residual congestion.',
+            },
+            {
+                id: 'morning_peak',
+                hours: [7, 8, 9, 10],
+                level: 'high',
+                congestion: 0.82,
+                spikeProb: 0.87,
+                label: 'Morning peak (7–10 AM)',
+                description: 'IT campus arrivals overlap with school-run traffic. ORR and Hosur Rd reach high density. Expect 2–3× baseline travel times.',
+            },
+            {
+                id: 'midday',
+                hours: [12, 13, 14, 15],
+                level: 'moderate',
+                congestion: 0.33,
+                spikeProb: 0.22,
+                label: 'Midday (12–3 PM)',
+                description: 'Lunch-hour traffic adds mild load but roads are generally fluid. The safest departure window of the working day.',
+            },
+            {
+                id: 'afternoon_shoulder',
+                hours: [16],
+                level: 'moderate',
+                congestion: 0.58,
+                spikeProb: 0.52,
+                label: 'Afternoon shoulder (4 PM)',
+                description: 'Pre-peak build-up. Whitefield and Manyata Tech corridors begin congesting as early shifts end.',
+            },
+            {
+                id: 'evening_peak',
+                hours: [17, 18, 19, 20],
+                level: 'high',
+                congestion: 0.95,
+                spikeProb: 0.93,
+                label: 'Evening peak (5–8 PM)',
+                description: 'Worst congestion window of the day. All IT campuses emit simultaneously. ORR, ITPL, Marathahalli reach gridlock. Highest regret risk for on-peak departures.',
+            },
+            {
+                id: 'evening_shoulder',
+                hours: [21],
+                level: 'moderate',
+                congestion: 0.38,
+                spikeProb: 0.28,
+                label: 'Late evening shoulder (9 PM)',
+                description: 'Peak has passed. Roads clearing but residual queues remain near major junctions.',
+            },
+        ]);
+
+        /* O(1) hour → period lookup built once at module load */
+        const HOUR_TO_PERIOD = (() => {
+            const map = {};
+            TRAFFIC_PERIODS.forEach(p => p.hours.forEach(h => { map[h] = p; }));
+            return Object.freeze(map);
+        })();
+
+        const TRAFFIC_LABELS = Object.freeze({
+            low: 'Low traffic',
+            moderate: 'Moderate traffic',
+            high: 'Heavy traffic',
+        });
+
+        /* Strategy decision thresholds */
+        const STRATEGY = Object.freeze({
+            REGRET_LOW: 20,   // fastest regret% below this → always pick fastest
+            REGRET_HIGH: 35,   // fastest regret% above this → always pick reliable
+            TRAVEL_GAP_MAX: 6,   // minutes; if reliable is ≤ this much slower than fastest,
+            // reliability gain is worth it in the borderline zone
+        });
+
+
+        /* ════════════════════════════════════════════════════════════════
+           SECURITY — sanitization and validation utilities
+           ════════════════════════════════════════════════════════════════ */
+
+        /**
+         * Sanitizes raw location input for safe use as textContent.
+         *
+         * Steps:
+         *   1. Trim surrounding whitespace (removes invisible boundary chars).
+         *   2. Collapse internal whitespace runs (prevents invisible payload gaps).
+         *   3. Truncate to max length (hard backstop regardless of HTML attribute).
+         *
+         * SECURITY: the return value is safe ONLY with textContent.
+         * NEVER pass it to innerHTML, insertAdjacentHTML, or eval.
+         *
+         * @param {string} raw - Untrusted string from input.value
+         * @returns {string}
+         */
+        function sanitizeInput(raw) {
+            return raw
+                .trim()
+                .replace(/\s+/g, ' ')
+                .slice(0, CONFIG.MAX_LOCATION_LENGTH);
+        }
+
+        /**
+         * Validates a sanitized location against the allow-list regex.
+         * @param {string} value - Already sanitized.
+         * @returns {boolean}
+         */
+        function isValidLocation(value) {
+            return value.length > 0 && CONFIG.LOCATION_PATTERN.test(value);
+        }
+
+        /**
+         * Validates a 24-hour time string.
+         * The <input type="time"> enforces format, but we re-validate defensively
+         * in case value is set programmatically or the browser quirks.
+         * @param {string} value
+         * @returns {boolean}
+         */
+        function isValidTime(value) {
+            if (!value || !CONFIG.TIME_PATTERN.test(value)) return false;
+            const [h, m] = value.split(':').map(Number);
+            return h >= 0 && h <= 23 && m >= 0 && m <= 59;
+        }
+
+
+        /* ════════════════════════════════════════════════════════════════
+           VALIDATION — reads, sanitizes, and validates all three inputs
+           ════════════════════════════════════════════════════════════════ */
+
+        /**
+         * Validates all form inputs in fail-fast order.
+         *
+         * On failure: populates the inline error region (textContent) and
+         *             applies .has-error class to the route card.
+         * On success: clears error state and returns sanitized values.
+         *
+         * @returns {{ valid: boolean, origin?: string, destination?: string, time?: string }}
+         */
+        function validateInputs() {
+            const rawOrigin = document.getElementById('input-origin').value;
+            const rawDest = document.getElementById('input-destination').value;
+            const rawTime = document.getElementById('input-time').value;
+
+            const origin = sanitizeInput(rawOrigin);
+            const dest = sanitizeInput(rawDest);
+            const time = rawTime.trim();
+
+            const errorTextEl = document.getElementById('validation-error-text');
+            const errorWrapEl = document.getElementById('validation-error');
+            const routeCardEl = document.getElementById('route-card');
+
+            /* Helper: display error and abort. Always uses textContent — never innerHTML. */
+            const fail = (msg) => {
+                errorTextEl.textContent = msg; // SECURITY: textContent — no HTML parsing
+                errorWrapEl.classList.add('visible');
+                routeCardEl.classList.add('has-error');
+                return { valid: false };
+            };
+
+            /* Clear previous error before re-checking */
+            errorTextEl.textContent = '';
+            errorWrapEl.classList.remove('visible');
+            routeCardEl.classList.remove('has-error');
+
+            if (!origin) return fail('Please enter a starting point.');
+            if (!isValidLocation(origin)) return fail('Starting point contains invalid characters. Use letters, spaces, and hyphens only.');
+            if (!dest) return fail('Please enter a destination.');
+            if (!isValidLocation(dest)) return fail('Destination contains invalid characters. Use letters, spaces, and hyphens only.');
+            if (origin.toLowerCase() === dest.toLowerCase()) return fail('Origin and destination must be different.');
+            if (!isValidTime(time)) return fail('Please select a valid departure time.');
+
+            return { valid: true, origin, destination: dest, time };
+        }
+
+
+        /* ════════════════════════════════════════════════════════════════
+           RATE LIMITING (client-side, UX layer only)
+           NOTE: This is not a security control. Real rate limiting must be
+                 enforced server-side (e.g. token bucket, IP-based quotas).
+                 Client timestamps can be manipulated via DevTools.
+           ════════════════════════════════════════════════════════════════ */
+
+        let _lastGenerateTs = 0;
+
+        function isRateLimitClear() {
+            return (Date.now() - _lastGenerateTs) >= CONFIG.RATE_LIMIT_MS;
+        }
+
+
+        /* ════════════════════════════════════════════════════════════════
+           CHARACTER COUNTER
+           ════════════════════════════════════════════════════════════════ */
+
+        /**
+         * Updates the character counter display for a location input.
+         * Only shown after the user has typed at least one character.
+         *
+         * @param {string} inputId   - <input> element ID
+         * @param {string} counterId - counter display element ID
+         */
+        function updateCharCounter(inputId, counterId) {
+            const input = document.getElementById(inputId);
+            const counter = document.getElementById(counterId);
+            const len = input.value.length;
+            const max = CONFIG.MAX_LOCATION_LENGTH;
+
+            if (len === 0) {
+                counter.textContent = '';
+                counter.className = 'char-counter';
+                return;
+            }
+
+            counter.textContent = `${len} / ${max}`;
+            const ratio = len / max;
+            counter.className = 'char-counter'
+                + (ratio >= 1 ? ' limit' : '')
+                + (ratio >= CONFIG.CHAR_WARN_THRESHOLD && ratio < 1 ? ' warn' : '');
+        }
+
+
+        /* ════════════════════════════════════════════════════════════════
+           UTILITIES — pure helpers, no DOM side-effects
+           ════════════════════════════════════════════════════════════════ */
+
+        /**
+         * Adds minutes to a "HH:MM" string with 24-hour rollover.
+         * @param {string} t24   - "HH:MM"
+         * @param {number} mins  - minutes to add (may be 0 or negative)
+         * @returns {string}     - "HH:MM"
+         */
+        function addMinutes(t24, mins) {
+            const [h, m] = t24.split(':').map(Number);
+            const total = h * 60 + m + mins;
+            return `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+        }
+
+        /**
+         * Converts "HH:MM" to "h:MM AM/PM".
+         * @param {string} t24
+         * @returns {string}
+         */
+        function fmt12(t24) {
+            const [h, m] = t24.split(':').map(Number);
+            return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+        }
+
+        /**
+         * Safe textContent setter. All user-derived values must pass through here.
+         * @param {string} id  - element ID
+         * @param {string} val - plain text (never HTML)
+         */
+        function setEl(id, val) {
+            const el = document.getElementById(id);
+            if (el) el.textContent = val;
+        }
+
+        /**
+         * Controlled innerHTML setter. ONLY for internal numeric values
+         * (travel times, percentages) — NEVER for user-supplied strings.
+         *
+         * SECURITY: `num` is always a JS number (not user input).
+         * `unit` is always a hardcoded literal ('min' or '%').
+         *
+         * @param {string} id   - element ID
+         * @param {number} num  - internally computed number
+         * @param {string} unit - 'min' | '%'
+         */
+        function setStatHtml(id, num, unit) {
+            const el = document.getElementById(id);
+            if (el) el.innerHTML = `${num}<span class="stat-unit">${unit}</span>`;
+        }
+
+        /**
+         * Deterministic jitter seeded on (hour × minute + salt).
+         * Produces a float in [-range, +range] that is stable for a given time.
+         * This replaces Math.random() in the engine — same input → same output.
+         *
+         * Algorithm: multiply by a large prime to scatter bit patterns, extract
+         * mid-range bits for entropy, normalize to [0,1], map to [-range, +range].
+         *
+         * @param {number} h    - hour 0–23
+         * @param {number} m    - minute 0–59
+         * @param {number} rng  - maximum absolute jitter
+         * @param {number} salt - differentiates calls within the same function
+         * @returns {number}
+         */
+        function jitter(h, m, rng, salt = 0) {
+            const seed = (h * 60 + m + salt * 37) * 2654435761;
+            return (((seed >>> 14) & 0xFF) / 255 - 0.5) * 2 * rng;
+        }
+
+
+        /* ════════════════════════════════════════════════════════════════
+           TRAFFIC ENGINE  →  getTrafficData(time24)
+           ════════════════════════════════════════════════════════════════
+        
+           Determinism contract:
+             ∀ time24: getTrafficData(time24) returns an identical result
+             on every call — no Math.random(). The only variation is
+             seededJitter(), which is itself deterministic on (hour, minute).
+        
+           In production, this function would be replaced by an authenticated
+           fetch() to a real-time API (Google Maps Directions, HERE, TomTom)
+           with server-side API key management. The client would never hold
+           a live API key.
+           ════════════════════════════════════════════════════════════════ */
+
+        /**
+         * Classifies a departure time into traffic conditions.
+         *
+         * @param {string} time24 - Validated "HH:MM"
+         * @returns {{
+         *   level:       'low'|'moderate'|'high',
+         *   congestion:  number,   // 0–1 float
+         *   baseTravel:  number,   // baseline travel time in minutes
+         *   spikeStart:  number,   // minutes until congestion spike arrives
+         *   spikeEnd:    number,   // minutes until spike clears
+         *   hasSpike:    boolean,
+         *   period:      object,   // the matching TRAFFIC_PERIODS entry
+         * }}
+         */
+        function getTrafficData(time24) {
+            const [hour, minute] = time24.split(':').map(Number);
+            const period = HOUR_TO_PERIOD[hour] ?? TRAFFIC_PERIODS[0]; // fallback: overnight
+
+            /* Add deterministic jitter ±0.08 to make adjacent times feel distinct */
+            const congestion = Math.min(1, Math.max(0, period.congestion + jitter(hour, minute, 0.08, 1)));
+
+            /* Traffic level derived from jittered congestion score */
+            const level = congestion >= 0.70 ? 'high' : congestion >= 0.32 ? 'moderate' : 'low';
+
+            /*
+              Base travel time: linear interpolation between free-flow (18 min)
+              and gridlock (55 min) based on congestion score.
+              Reference calibrated against Bengaluru Indiranagar–Whitefield corridor.
+            */
+            const FREE_FLOW = 18;
+            const GRIDLOCK = 55;
+            const baseTravel = Math.round(FREE_FLOW + (GRIDLOCK - FREE_FLOW) * congestion + jitter(hour, minute, 2, 2));
+
+            /* Spike timing scales with period severity */
+            const spikeStartBase = period.spikeProb >= 0.80 ? 5 : 12;
+            const spikeEndBase = period.spikeProb >= 0.80 ? 20 : 30;
+            const spikeStart = Math.round(spikeStartBase + Math.abs(jitter(hour, minute, 4, 3)));
+            const spikeEnd = spikeStart + Math.round(spikeEndBase + Math.abs(jitter(hour, minute, 8, 4)));
+
+            /* Deterministic spike presence (coin flip seeded on time) */
+            const spikeCoin = ((hour * 60 + minute) * 1234567) % 100 / 100;
+            const hasSpike = spikeCoin < period.spikeProb;
+
+            return { level, congestion, baseTravel, spikeStart, spikeEnd, hasSpike, period };
+        }
+
+
+        /* ════════════════════════════════════════════════════════════════
+           REGRET MODEL
+           ════════════════════════════════════════════════════════════════
+        
+           Regret = P(user wishes they had chosen differently).
+           Modelled as: base_rate + congestion_multiplier × score + jitter
+           clamped to [min, max] per strategy type.
+        
+           Interpretation:
+             fastest  – low base regret (pre-spike, low uncertainty)
+             reliable – very low regret (post-spike, deterministic roads)
+             avoid    – high regret (on-peak, maximum uncertainty)
+           ════════════════════════════════════════════════════════════════ */
+
+        const REGRET_PROFILES = Object.freeze({
+            fastest: { base: 8, mult: 18, min: 4, max: 30, jRng: 3, salt: 10 },
+            reliable: { base: 3, mult: 8, min: 2, max: 14, jRng: 2, salt: 20 },
+            avoid: { base: 38, mult: 48, min: 30, max: 90, jRng: 4, salt: 30 },
+        });
+
+        /**
+         * @param {'fastest'|'reliable'|'avoid'} type
+         * @param {number} congestion - 0–1 float
+         * @param {number} hour
+         * @param {number} minute
+         * @returns {number} integer percentage
+         */
+        function calcRegret(type, congestion, hour, minute) {
+            const p = REGRET_PROFILES[type];
+            const raw = p.base + p.mult * congestion + jitter(hour, minute, p.jRng, p.salt);
+            return Math.min(p.max, Math.max(p.min, Math.round(raw)));
+        }
+
+
+        /* ════════════════════════════════════════════════════════════════
+           STRATEGY ENGINE  →  calculateStrategies()
+           ════════════════════════════════════════════════════════════════
+        
+           MONOTONICITY INVARIANT (enforced by construction):
+             fastest.travelTime  <  reliable.travelTime  <  avoid.travelTime
+             fastest.regretPct   <  avoid.regretPct
+           This is guaranteed by the minimum-floor constraints below.
+        
+           SECURITY:
+             origin and destination strings appear only in template literals
+             that produce strings assigned via textContent — never innerHTML.
+           ════════════════════════════════════════════════════════════════ */
+
+        /**
+         * @param {ReturnType<typeof getTrafficData>} traffic
+         * @param {string} origin      - sanitized
+         * @param {string} destination - sanitized
+         * @param {string} time24      - "HH:MM"
+         * @returns {{ fastest, reliable, avoid, meta }}
+         */
+        function calculateStrategies(traffic, origin, destination, time24) {
+            const { level, congestion, baseTravel, spikeStart, spikeEnd, hasSpike, period } = traffic;
+            const [hour, minute] = time24.split(':').map(Number);
+
+            /* ── Travel times ──────────────────────────────────────────────
+               Each strategy's travel time is derived from baseTravel by
+               applying a congestion-scaled factor then enforcing ordering floors.
+            ─────────────────────────────────────────────────────────────── */
+
+            // Fastest: departs before spike → 10–20% below baseline
+            let fastestTravel = Math.round(baseTravel * (1 - (0.10 + 0.10 * congestion)) + jitter(hour, minute, 1, 5));
+            fastestTravel = Math.max(fastestTravel, 14);                  // floor: 14 min
+
+            // Reliable: post-spike, 5–12% below baseline
+            let reliableTravel = Math.round(baseTravel * (1 - (0.05 + 0.07 * congestion)) + jitter(hour, minute, 1, 6));
+            reliableTravel = Math.max(reliableTravel, fastestTravel + 3); // must exceed fastest by ≥3 min
+
+            // Avoid: into the spike, 25–60% above baseline
+            const avoidPenalty = 0.25 + 0.35 * congestion;
+            let avoidTravel = Math.round(baseTravel * (1 + avoidPenalty) + jitter(hour, minute, 2, 7));
+            avoidTravel = Math.max(avoidTravel, reliableTravel + 8);      // must exceed reliable by ≥8 min
+
+            /* ── Departure offsets (minutes from now) ──────────────────── */
+            const fastestOffset = hasSpike
+                ? Math.max(2, Math.round(spikeStart * 0.55 + jitter(hour, minute, 2, 8)))
+                : Math.round(Math.abs(jitter(hour, minute, 3, 9)));
+            const reliableOffset = Math.round(spikeEnd + 5 + Math.abs(jitter(hour, minute, 4, 10)));
+            const avoidOffset = Math.max(0, Math.round(spikeStart + jitter(hour, minute, 2, 11)));
+
+            /* ── Regret probabilities ──────────────────────────────────── */
+            const fastestRegret = calcRegret('fastest', congestion, hour, minute);
+            const reliableRegret = calcRegret('reliable', congestion, hour, minute);
+            const avoidRegret = calcRegret('avoid', congestion, hour, minute);
+
+            /* ── Time delta values ─────────────────────────────────────── */
+            const fastestSaved = Math.max(1, baseTravel - fastestTravel);
+            const reliableSaved = Math.max(1, baseTravel - reliableTravel);
+            const avoidLost = avoidTravel - baseTravel;
+
+            /* ── Reasoning strings (textContent-safe) ───────────────────
+               SECURITY: These strings contain sanitized origin/destination.
+               They must only ever be assigned via textContent — never innerHTML.
+            ─────────────────────────────────────────────────────────────── */
+            const fastestReason = hasSpike
+                ? `Departs ${fastestOffset} min before the congestion wave. Captures the pre-spike corridor before signal stacking begins at ${origin} junction.`
+                : `${period.label} traffic is light — departing now maximises the clear-road window on the ${origin}–${destination} corridor.`;
+
+            const reliableReason = `Congestion clears at +${spikeEnd} min. Departing ${reliableOffset} min from now finds a stable post-spike corridor — travel-time variance below 5 min.`;
+
+            const avoidReasons = {
+                low: `Even in lighter ${period.label} conditions, this window carries a ${avoidRegret}% chance of queue formation near ${destination}.`,
+                moderate: `Departs into active congestion. Overlapping signal phases near ${destination} amplify delays by ${Math.round(avoidPenalty * 100)}%.`,
+                high: `Direct entry into peak severity. The ${origin}–${destination} corridor is at gridlock. Strongly avoid unless departure is unavoidable.`,
+            };
+
+            /* ── Methodology metadata ─────────────────────────────────── */
+            const meta = {
+                intro: `Strategy for a ${fmt12(time24)} departure. ${period.label} — congestion index: ${Math.round(congestion * 100)}%.`,
+                tod: period.description,
+                spike: hasSpike
+                    ? `Active congestion wave modelled: arrives ~${spikeStart} min, clears ~${spikeEnd} min. Strategies timed relative to this window.`
+                    : `No significant wave expected. Spike probability for this period: ${Math.round(period.spikeProb * 100)}%.`,
+                delay: `Travel time scales with ${Math.round(congestion * 100)}% congestion load. Avoid-window penalty: +${Math.round(avoidPenalty * 100)}% above free-flow. Regret derived from congestion × departure timing.`,
+            };
+
+            return {
+                fastest: { offset: fastestOffset, travel: fastestTravel, delta: fastestSaved, regret: fastestRegret, reason: fastestReason },
+                reliable: { offset: reliableOffset, travel: reliableTravel, delta: reliableSaved, regret: reliableRegret, reason: reliableReason },
+                avoid: { offset: avoidOffset, travel: avoidTravel, delta: avoidLost, regret: avoidRegret, reason: avoidReasons[level] },
+                meta,
+            };
+        }
+
+
+        /* ════════════════════════════════════════════════════════════════
+           RECOMMENDATION ENGINE  →  selectRecommendation()
+           ════════════════════════════════════════════════════════════════
+        
+           Decision rules (in priority order):
+             1. fastest.regret < REGRET_LOW  → always fastest (high confidence)
+             2. fastest.regret ≤ REGRET_HIGH → borderline zone:
+                  if travel gap ≤ TRAVEL_GAP_MAX → reliable (certainty wins)
+                  else → fastest (gap too large to give up)
+             3. fastest.regret > REGRET_HIGH → always reliable (too uncertain)
+           ════════════════════════════════════════════════════════════════ */
+
+        /**
+         * @param {{ fastest, reliable, avoid }} strategies
+         * @param {string} departureTime - "HH:MM" base time
+         * @returns {{ key, label, departTime, travel, saved, regret, reasoning }}
+         */
+        function selectRecommendation(strategies, departureTime) {
+            const { fastest, reliable } = strategies;
+            const gap = reliable.travel - fastest.travel;
+
+            let pick, key, reasoning;
+
+            if (fastest.regret < STRATEGY.REGRET_LOW) {
+                pick = fastest; key = 'fastest';
+                reasoning = fastest.regret <= 10
+                    ? `Optimal window confirmed. Only ${fastest.regret}% regret risk — the highest-confidence departure of this time period. Leave now to arrive well ahead of congestion onset.`
+                    : `Pre-spike corridor is clear with only ${fastest.regret}% regret risk. Departing early avoids the congestion onset while delivering the shortest available travel time.`;
+
+            } else if (fastest.regret <= STRATEGY.REGRET_HIGH) {
+                if (gap <= STRATEGY.TRAVEL_GAP_MAX) {
+                    pick = reliable; key = 'reliable';
+                    reasoning = `With a ${fastest.regret}% regret risk on the fastest option, the ${gap}-minute difference makes the reliable window the better trade — post-spike roads are consistent with near-zero variance.`;
+                } else {
+                    pick = fastest; key = 'fastest';
+                    reasoning = `The ${gap}-minute time saving justifies the ${fastest.regret}% regret risk. Departing before the congestion peak is the optimal balance of speed and predictability.`;
+                }
+            } else {
+                pick = reliable; key = 'reliable';
+                reasoning = `Fastest option carries ${fastest.regret}% regret risk — above the acceptable threshold. The post-spike window eliminates congestion uncertainty entirely, delivering a consistent journey regardless of how conditions evolve.`;
+            }
+
+            return {
+                key,
+                label: key === 'fastest' ? 'Fastest' : 'Most reliable',
+                departTime: fmt12(addMinutes(departureTime, pick.offset)),
+                travel: pick.travel,
+                saved: pick.delta,
+                regret: pick.regret,
+                reasoning,
+            };
+        }
+
+
+        /* ════════════════════════════════════════════════════════════════
+           UI RENDERING
+           ════════════════════════════════════════════════════════════════ */
+
+        /**
+         * Switches the strategy box between empty / loading / results states.
+         * @param {'empty'|'loading'|'results'} view
+         */
+        function setView(view) {
+            const emptyEl = document.getElementById('view-empty');
+            const loadingEl = document.getElementById('view-loading');
+            const resultsEl = document.getElementById('view-results');
+
+            emptyEl.style.display = view === 'empty' ? 'flex' : 'none';
+
+            const isLoading = view === 'loading';
+            loadingEl.style.display = isLoading ? 'flex' : 'none';
+            loadingEl.classList.toggle('visible', isLoading);
+
+            resultsEl.classList.toggle('visible', view === 'results');
+
+            if (view === 'results') {
+                setTimeout(() => resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+            }
+        }
+
+        /**
+         * Populates a single strategy card's DOM nodes.
+         *
+         * SECURITY NOTES:
+         *   - departTime, reason          → textContent (may contain sanitized location names)
+         *   - travel, delta, regret vals  → setStatHtml() which uses innerHTML safely
+         *     with ONLY internally computed integers — never user input
+         *   - regret bar width            → numeric CSS value, cannot execute code
+         *
+         * @param {string} prefix      - 'fastest' | 'reliable' | 'avoid'
+         * @param {string} departTime  - formatted 12-hour departure time
+         * @param {object} s           - strategy object { travel, delta, regret, reason }
+         * @param {string} deltaPrefix - '' or '+' for the delta value
+         */
+        function populateCard(prefix, departTime, s, deltaPrefix = '') {
+            setEl(`${prefix}-depart`, departTime);
+            setStatHtml(`${prefix}-travel`, s.travel, 'min');
+            setStatHtml(`${prefix}-delta`, `${deltaPrefix}${s.delta}`, 'min');
+            setStatHtml(`${prefix}-regret`, s.regret, '%');
+            setEl(`${prefix}-pct`, `${s.regret}%`);
+            setEl(`${prefix}-reason`, s.reason); // textContent — safe for sanitized strings
+
+            /* Reset bar so animation replays cleanly on re-generate */
+            const bar = document.getElementById(`${prefix}-bar`);
+            if (bar) bar.style.width = '0';
+        }
+
+        /**
+         * Populates the methodology explanation panel.
+         * All text written via setEl() → textContent.
+         * @param {object} meta - { intro, tod, spike, delay }
+         */
+        function renderExplainPanel(meta) {
+            setEl('explain-intro', meta.intro);
+            setEl('explain-tod', meta.tod);
+            setEl('explain-spike', meta.spike);
+            setEl('explain-delay', meta.delay);
+
+            const panel = document.getElementById('explain-panel');
+            panel.classList.add('visible');
+            setTimeout(() => panel.classList.add('in'), 480);
+        }
+
+        /**
+         * Populates and reveals the final recommendation card.
+         * Metric values use DOM createElement (no innerHTML for user data).
+         * @param {object} rec - return value of selectRecommendation()
+         */
+        function renderRecommendation(rec) {
+            setEl('rec-badge', rec.label);
+            setEl('rec-depart', rec.departTime);
+            setEl('rec-reasoning', rec.reasoning);
+
+            /* Metric values via DOM creation — no innerHTML needed */
+            ['rec-travel', 'rec-saved', 'rec-regret'].forEach((id, i) => {
+                const el = document.getElementById(id);
+                const val = [rec.travel, rec.saved, rec.regret][i];
+                const unit = i < 2 ? ' min' : '%';
+                el.textContent = '';
+                const num = document.createTextNode(String(val));
+                const span = document.createElement('span');
+                span.className = 'rec-stat-unit';
+                span.textContent = unit;
+                el.appendChild(num);
+                el.appendChild(span);
+            });
+
+            const section = document.getElementById('rec-section');
+            section.classList.add('visible');
+            setTimeout(() => section.classList.add('in'), 620);
+        }
+
+        /**
+         * Master render function — orchestrates all DOM updates.
+         *
+         * Called once computed data is ready (after simulated latency).
+         * Each sub-function handles one section; this function owns timing.
+         *
+         * PERFORMANCE:
+         *   - All DOM writes are batched into one synchronous pass.
+         *   - Animations are triggered via class additions + CSS transitions
+         *     to avoid layout thrashing from repeated style mutations.
+         *   - Regret bars are animated after an explicit delay so the card
+         *     entrance animation completes first.
+         *
+         * @param {string} origin
+         * @param {string} destination
+         * @param {string} departureTime - "HH:MM"
+         * @param {ReturnType<typeof getTrafficData>} traffic
+         * @param {ReturnType<typeof calculateStrategies>} strategies
+         */
+        function renderUI(origin, destination, departureTime, traffic, strategies) {
+            /* ── Traffic status box ── */
+            const trafficBox = document.getElementById('traffic-box');
+            document.getElementById('traffic-dot').className = `traffic-dot ${traffic.level}`;
+            setEl('traffic-label', TRAFFIC_LABELS[traffic.level]);
+            setEl('traffic-detail', `Spike ~${traffic.spikeStart} min · clears +${traffic.spikeEnd} min`);
+            trafficBox.classList.add('visible');
+
+            /* ── Strategy cards ── */
+            const ft = fmt12(addMinutes(departureTime, strategies.fastest.offset));
+            const rt = fmt12(addMinutes(departureTime, strategies.reliable.offset));
+            const at = fmt12(addMinutes(departureTime, Math.max(0, strategies.avoid.offset)));
+
+            populateCard('fastest', ft, strategies.fastest);
+            populateCard('reliable', rt, strategies.reliable);
+            populateCard('avoid', at, strategies.avoid, '+');
+
+            /* ── Results header ── */
+            setEl('results-title', `${origin} → ${destination}`);
+            setEl('results-meta', `${fmt12(departureTime)} · ${traffic.period.label}`);
+
+            /* ── Switch to results view ── */
+            setView('results');
+
+            /* ── Staggered card entrance (60ms apart) ── */
+            ['card-fastest', 'card-reliable', 'card-avoid'].forEach((id, i) => {
+                const card = document.getElementById(id);
+                card.classList.remove('visible');
+                setTimeout(() => card.classList.add('visible'), 60 + i * 120);
+            });
+
+            /* ── Regret bars animate after cards appear ── */
+            setTimeout(() => {
+                [
+                    ['fastest-bar', strategies.fastest.regret],
+                    ['reliable-bar', strategies.reliable.regret],
+                    ['avoid-bar', strategies.avoid.regret],
+                ].forEach(([barId, pct]) => {
+                    const bar = document.getElementById(barId);
+                    if (bar) bar.style.width = `${pct}%`;
+                });
+            }, 460);
+
+            /* ── Explanation panel ── */
+            renderExplainPanel(strategies.meta);
+
+            /* ── Final recommendation ── */
+            const rec = selectRecommendation(strategies, departureTime);
+            renderRecommendation(rec);
+        }
+
+
+        /* ════════════════════════════════════════════════════════════════
+           TOAST NOTIFICATION
+           ════════════════════════════════════════════════════════════════ */
+
+        let _toastTimer = null;
+
+        /**
+         * @param {string} message - plain text only (textContent)
+         */
+        function showToast(message) {
+            const el = document.getElementById('toast');
+            el.textContent = message; // textContent — safe
+            el.classList.add('show');
+            clearTimeout(_toastTimer);
+            _toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+        }
+
+
+        /* ════════════════════════════════════════════════════════════════
+           EVENT HANDLERS
+           ════════════════════════════════════════════════════════════════ */
+
+        /**
+         * Primary entry point — called by the Generate button.
+         *
+         * Pipeline:
+         *   rate-limit check → validate → reset UI → show loading →
+         *   [simulated latency] → getTrafficData → calculateStrategies → renderUI
+         */
+        function handleGenerateClick() {
+            /* 1. Rate limit (UX only — not a security control) */
+            if (!isRateLimitClear()) {
+                document.getElementById('rate-notice').classList.add('visible');
+                setTimeout(() => document.getElementById('rate-notice').classList.remove('visible'), 2500);
+                return;
+            }
+
+            /* 2. Validate inputs — abort on first failure */
+            const { valid, origin, destination, time } = validateInputs();
+            if (!valid) return;
+
+            /* 3. Record timestamp */
+            _lastGenerateTs = Date.now();
+
+            /* 4. Reset all dynamic panels */
+            const btn = document.getElementById('btn-generate');
+            const btnLabel = document.getElementById('btn-label');
+            btn.disabled = true;
+            btnLabel.textContent = 'Analyzing…';
+
+            document.getElementById('traffic-box').classList.remove('visible');
+            document.getElementById('explain-panel').classList.remove('visible', 'in');
+            document.getElementById('rec-section').classList.remove('visible', 'in');
+
+            /* Clear metric nodes that use DOM children */
+            ['rec-travel', 'rec-saved', 'rec-regret'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = '—';
+            });
+
+            /* 5. Enter loading state */
+            setView('loading');
+
+            /* 6. Simulate async processing (replace with fetch() in production) */
+            setTimeout(() => {
+                try {
+                    const traffic = getTrafficData(time);
+                    const strategies = calculateStrategies(traffic, origin, destination, time);
+                    renderUI(origin, destination, time, traffic, strategies);
+                } catch (err) {
+                    /* Graceful fallback — should never fire in normal operation */
+                    console.error('[Optigo] Strategy engine error:', err);
+                    setView('empty');
+                    document.getElementById('view-empty').querySelector('h3').textContent = 'Something went wrong';
+                    document.getElementById('view-empty').querySelector('p').textContent = 'Please try again with a different departure time.';
+                }
+
+                btn.disabled = false;
+                btnLabel.textContent = 'Update Strategy';
+            }, CONFIG.SIMULATE_LATENCY_MS);
+        }
+
+        /**
+         * Card click — reads departure time (set via textContent) and confirms via toast.
+         * Reading textContent back is safe — it was never HTML.
+         * @param {HTMLElement} cardEl
+         */
+        function handleCardClick(cardEl) {
+            const label = cardEl.querySelector('.card-label')?.textContent ?? '';
+            const time = cardEl.querySelector('.card-depart-t')?.textContent ?? '';
+            if (time && time !== '—') showToast(`${label} · ${time} departure saved`);
+        }
+
+        /**
+         * Recommendation card click.
+         */
+        function handleRecCardClick() {
+            const label = document.getElementById('rec-badge')?.textContent ?? '';
+            const time = document.getElementById('rec-depart')?.textContent ?? '';
+            if (time && time !== '—') showToast(`Optigo Recommends · ${label} · ${time} saved`);
+        }
+
+
+        /* ════════════════════════════════════════════════════════════════
+           INITIALISATION  — runs once on DOMContentLoaded
+           ════════════════════════════════════════════════════════════════ */
+
+        (function init() {
+            /* Ensure loading panel is hidden on first paint */
+            document.getElementById('view-loading').style.display = 'none';
+
+            const locationInputs = [
+                { input: 'input-origin', counter: 'origin-counter' },
+                { input: 'input-destination', counter: 'destination-counter' },
+            ];
+
+            locationInputs.forEach(({ input: inputId, counter: counterId }) => {
+                const el = document.getElementById(inputId);
+
+                /* Enforce maxlength at DOM level (HTML attribute is the first layer) */
+                el.setAttribute('maxlength', CONFIG.MAX_LOCATION_LENGTH);
+
+                /* Live character counter */
+                el.addEventListener('input', () => updateCharCounter(inputId, counterId));
+
+                /* Initialise counter for pre-filled values */
+                updateCharCounter(inputId, counterId);
+
+                /* Enter key → generate */
+                el.addEventListener('keydown', e => { if (e.key === 'Enter') handleGenerateClick(); });
+
+                /*
+                  Paste guard — sanitizes clipboard content before insertion.
+                  SECURITY: Prevents pasting beyond maxlength (browsers occasionally
+                  allow clipboard paste to exceed the attribute limit before truncating).
+                  Also strips disallowed characters that would fail the allow-list.
+                */
+                el.addEventListener('paste', function (e) {
+                    e.preventDefault();
+                    const pasted = (e.clipboardData || window.clipboardData).getData('text');
+                    const safe = sanitizeInput(pasted);
+                    const start = this.selectionStart;
+                    const end = this.selectionEnd;
+                    this.value = (this.value.slice(0, start) + safe + this.value.slice(end))
+                        .slice(0, CONFIG.MAX_LOCATION_LENGTH);
+                    updateCharCounter(inputId, counterId);
+                });
+            });
+
+            /* Enter key on time input */
+            document.getElementById('input-time')
+                .addEventListener('keydown', e => { if (e.key === 'Enter') handleGenerateClick(); });
+
+            /* Keyboard support for interactive cards */
+            ['card-fastest', 'card-reliable', 'card-avoid'].forEach(id => {
+                document.getElementById(id).addEventListener('keydown', e => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleCardClick(document.getElementById(id));
+                    }
+                });
+            });
+
+            document.getElementById('rec-card').addEventListener('keydown', e => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleRecCardClick();
+                }
+            });
+
+        })();
+    </script>
+</body>
+
+</html>
